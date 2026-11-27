@@ -234,9 +234,10 @@ const $=s=>document.querySelector(s);
 const scr=$('#screen'), home=$('#home'), pagesEl=$('#pages'), appL=$('#app');
 
 /* ---------- state ---------- */
-let S={wall:'waves',custom:null,dark:true,bright:100,airplane:false,wifi:true,bt:true,dev:false,bold:false,auto:false};
+let S={wall:'waves',custom:null,dark:true,bright:100,airplane:false,wifi:true,bt:true,dev:false,bold:false,auto:false,icons:{},wicons:{}};
 try{const j=JSON.parse(localStorage.getItem('ipadsim2'));if(j)Object.assign(S,j)}catch(e){}
-function save(){try{localStorage.setItem('ipadsim2',JSON.stringify(S))}catch(e){try{const c=S.custom;S.custom=null;localStorage.setItem('ipadsim2',JSON.stringify(S));S.custom=c}catch(e2){}}}
+function save(){try{localStorage.setItem('ipadsim2',JSON.stringify(S));return true}catch(e){try{const c=S.custom;S.custom=null;localStorage.setItem('ipadsim2',JSON.stringify(S));S.custom=c;return true}catch(e2){return false}}}
+S.icons=S.icons||{};S.wicons=S.wicons||{};
 const PR={};
 let page=0, appOpen=null, jiggle=false, sandboxOn=false, battLow=false;
 
@@ -324,6 +325,7 @@ const I={
 const ORIG={};for(const k in I)ORIG[k]=I[k].n;
 
 function tileHTML(id){const d=I[id];
+ if(S.icons[id]) return `<div class="tile" style="background:url('${S.icons[id]}') center/cover"></div>`;
  if(d.folder) return `<div class="tile folderT"><div class="mini">${d.folder.slice(0,4).map(f=>`<div class="mi"><div class="mis">${tileHTML(f)}</div></div>`).join('')}</div></div>`;
  return `<div class="tile" style="background:${d.bg}">${d.g}</div>`}
 function appEl(id,cx,cy,label=true){const d=document.createElement('div');d.className='app';d.dataset.id=id;d.dataset.cx=cx;d.dataset.cy=cy;
@@ -339,7 +341,8 @@ const WID={
  week:`<b>Wochenende</b><div class="s1">Montag · 10:00</div><div class="s2">Deutsch</div><svg viewBox="0 0 150 80"><path d="M14 86C10 58 20 34 44 34S78 58 74 86Z" fill="#b7a8ff"/><path d="M20 46 22 26 36 38ZM68 46 66 26 52 38Z" fill="#b7a8ff"/><ellipse cx="34" cy="60" rx="8" ry="10" fill="#fff"/><ellipse cx="54" cy="60" rx="8" ry="10" fill="#fff"/><circle cx="35" cy="62" r="5" fill="#221b4a"/><circle cx="55" cy="62" r="5" fill="#221b4a"/><g fill="none" stroke="#c7bbff" stroke-width="5" stroke-linecap="round"><path d="M78 52a32 32 0 0 1 60-8z"/><path d="M106 40l-14 40"/><path d="M93 50q10-6 16 4M110 46q10-2 16 4"/></g></svg>`
 };
 function widgetEl(w){const d=document.createElement('div');d.className='widget w-'+w.w;d.dataset.w=w.w;
- Object.assign(d.style,{left:w.x+'px',top:w.y+'px',width:w.wd+'px',height:w.h+'px'});d.dataset.cx=w.x+w.wd/2;d.dataset.cy=w.y+w.h/2;d.innerHTML=WID[w.w];return d}
+ Object.assign(d.style,{left:w.x+'px',top:w.y+'px',width:w.wd+'px',height:w.h+'px'});d.dataset.cx=w.x+w.wd/2;d.dataset.cy=w.y+w.h/2;
+ if(S.wicons[w.w]){d.style.background=`url('${S.wicons[w.w]}') center/cover`;d.style.border='0';d.style.padding='0';d.innerHTML=''}else d.innerHTML=WID[w.w];return d}
 
 /* ---------- layout ---------- */
 const CX=[244,466,688,911,1133,1355], RY=[149,313,477,641,805];
@@ -427,7 +430,7 @@ function endDrag(){clearTimeout(lpT);if(!drag)return;const d=drag;drag=null;if(d
  if(d.moved&&!d.inDock){const v=d.dx/(performance.now()-d.t0);let n=page;if(d.dx<-W*.18||v<-.5)n++;else if(d.dx>W*.18||v>.5)n--;setPage(n);return}
  if(d.moved)return;
  if(!d.target){if(jiggle)setJiggle(false);return}
- if(jiggle)return;
+ if(jiggle){if(d.target.classList.contains('app'))changeOne(d.target.dataset.id);return}
  if(d.target.classList.contains('app')){const id=d.target.dataset.id;if(I[id].folder)openFolder(id);else openApp(id,d.target)}
  else bump(d.target)}
 home.addEventListener('pointerup',endDrag);home.addEventListener('pointercancel',()=>{drag=null;clearTimeout(lpT);setPage(page)});
@@ -527,6 +530,11 @@ function pageDef(id){switch(id){
   <div class="leg"><span style="--c:#ff3b30">Apps</span><span style="--c:#ff9f0a">Fotos</span><span style="--c:#ffd60a">Medien</span><span style="--c:#8e8e93">iPadOS</span></div></div>`},
   {rows:[{t:'Fortnite',sub:'Zuletzt verwendet: Heute',v:'38,2 GB'},{t:'Roblox',sub:'Zuletzt verwendet: Gestern',v:'4,1 GB'},{t:'CapCut',v:'2,8 GB'},{t:'GTA VI',v:'1,9 GB'},{t:'YouTube',v:'1,2 GB'},{t:'Claude',v:'312 MB'}]}]};
  case 'reset':return{t:'iPad übertragen/zurücksetzen',g:[{rows:[{t:'Alle Simulator-Einstellungen zurücksetzen',act:'reset',danger:1}],foot:'Setzt Hintergrund, Helligkeit, Entwicklermodus usw. zurück.'}]};
+ case 'homescreen':return{t:'Home-Bildschirm & App-Mediathek',g:[
+  {head:'Echte Icons aus Screenshot',rows:[{t:'Screenshot Seite 1 laden …',sub:'Claude, App Store, Widgets + Dock',act:'shot0',blue:1},{t:'Screenshot Seite 2 laden …',sub:'Uhr, Wetter, Aktien …',act:'shot1',blue:1},{t:'Screenshot Seite 3 laden …',sub:'RustDesk, Roblox, Opera …',act:'shot2',blue:1}],
+   foot:'Wähle deinen echten iPad-Screenshot der jeweiligen Seite (wie die 3 Screenshots, die du gemacht hast). Die Icons und Widgets werden automatisch ausgeschnitten und sehen dann aus wie in echt. Einzelne Icons ändern: lange auf den Home-Bildschirm drücken und dann auf das App-Symbol tippen.'},
+  {rows:[{t:'Übernommene Icons',v:Object.keys(S.icons).length+Object.keys(S.wicons).length+' Stück'},{t:'Alle echten Icons entfernen',act:'iconreset',danger:1}]},
+  {rows:[{t:'Neu geladene Apps',v:'App-Mediathek',nav:'gen'},{t:'Zuletzt verwendete Apps im Dock',tog:'bold'}]}]};
  case 'anzeige':return{t:'Anzeige & Helligkeit',g:[
   {head:'Erscheinungsbild',html:`<div class="appear"><div data-appear="light"><div class="pv" style="background:#f2f2f7"><i style="top:20px;background:#fff"></i><i style="top:40px;background:#fff"></i><i style="top:60px;background:#fff"></i></div>Hell<div class="radio ${S.dark?'':'on'}"></div></div><div data-appear="dark"><div class="pv" style="background:#000;border-color:#333"><i style="top:20px;background:#2c2c2e"></i><i style="top:40px;background:#2c2c2e"></i><i style="top:60px;background:#2c2c2e"></i></div>Dunkel<div class="radio ${S.dark?'on':''}"></div></div></div>`},
   {rows:[{t:'Automatisch',tog:'auto'}]},
@@ -562,7 +570,7 @@ function pageDef(id){switch(id){
  const GEN={mitteil:['Vorschauen zeigen|Immer','Bildschirmfreigabe|Aus','Siri-Vorschläge'],toene:['Klingelton|Reflexion','Mitteilungston|Akkord','Tastaturanschläge','Sperrton'],
   fokus:['Nicht stören','Schlafen','Arbeiten','Persönlich'],zeit:['App-Aktivität','Auszeit','App-Limits','Kommunikationslimits','Inhalt & Datenschutz'],
   privacy:['Ortungsdienste|Ein','Tracking','Kontakte','Kalender','Fotos','Mikrofon','Kamera','Sicherheitsprüfung'],kontroll:['Zugriff in Apps','Steuerelemente anpassen'],
-  homescreen:['Neu geladene Apps|App-Mediathek','Badges in App-Mediathek','Zuletzt verwendete Apps im Dock'],bedien:['VoiceOver|Aus','Zoom|Aus','Anzeige & Textgröße','Bewegung','Gesprochene Inhalte']};
+  bedien:['VoiceOver|Aus','Zoom|Aus','Anzeige & Textgröße','Bewegung','Gesprochene Inhalte']};
  const rows=(GEN[id]||['Allgemein','Erweitert','Datenschutz']).map(s=>{const[a,b]=s.split('|');return b?{t:a,v:b,nav:'gen'}:{t:a,nav:'gen'}});
  return{t:id==='gen'?'Details':tt,g:[{rows}]}}
 function openSettings(){appL.innerHTML=`<div class="st ${S.dark?'':'light'}"><div class="sb-side"><div class="sb-title">Einstellungen</div><div class="sb-search"><span>⌕</span><span>Suchen</span><span>🎙&#xFE0E;</span></div><div id="sList"></div></div><div class="sb-detail"><div class="sd-nav"><div class="sd-back"></div><div class="sd-title"></div></div><div class="sd-body"><div class="sd-in"></div></div></div></div>`;
@@ -597,6 +605,18 @@ function hideOv(){const o=$('#overlay');o.animate([{opacity:1},{opacity:0}],{dur
 function toast(t,s,btns=[['OK',hideOv]]){const o=showOv(`<div class="ov"><div class="alert"><div class="at"><b>${t}</b><span>${s}</span></div><div class="ab">${btns.map((b,i)=>`<div data-i="${i}">${b[0]}</div>`).join('')}</div></div></div>`,'rgba(0,0,0,.35)');
  o.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>btns[d.dataset.i][1]())}
 
+/* ---------- echte Icons aus Screenshot ---------- */
+function pickImg(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>cb(im);im.src=r.result};r.readAsDataURL(f)};i.click()}
+function crop(im,x,y,w,h,k){const c=document.createElement('canvas');const o=Math.max(w,h)>150?2:2;c.width=Math.round(w*o);c.height=Math.round(h*o);c.getContext('2d').drawImage(im,x*k,y*k,w*k,h*k,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.9)}
+function importShot(n){pickImg(im=>{const k=im.width/W;
+ if(Math.abs(im.width/im.height-W/H)>.06){toast('Falsches Format','Bitte einen Querformat-Screenshot vom iPad-Home-Bildschirm nehmen (wie deine 3 Screenshots).');return}
+ let cnt=0;PAGES[n].forEach(it=>{if(it.w){S.wicons[it.w]=crop(im,it.x+2,it.y+2,it.wd-4,it.h-4,k)}else{S.icons[it.a]=crop(im,it.cx-45,it.cy-45,90,90,k)}cnt++});
+ DOCK.forEach((id,i)=>{S.icons[id]=crop(im,DX[i]-45,1028-45,90,90,k);cnt++});
+ const ok=save();build();setPage(page,false);applyPR();renderSet();
+ toast(ok?'Icons übernommen ✅':'Icons übernommen ⚠️',ok?cnt+' Icons/Widgets von Seite '+(n+1)+' sehen jetzt aus wie in echt.':'Funktioniert jetzt, aber der Speicher ist voll – nach dem Neuladen sind sie evtl. weg.')})}
+function changeOne(id){pickImg(im=>{const s=Math.min(im.width,im.height);const c=document.createElement('canvas');c.width=c.height=184;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,184,184);
+ S.icons[id]=c.toDataURL('image/jpeg',.9);save();build();setPage(page,false);applyPR();setJiggle(true)})}
+
 /* ---------- actions ---------- */
 let audio=null;function ac(){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}return audio}
 function beep(f,d,t0=0,v=.15){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);const s=a.currentTime+t0;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.02);g.gain.setValueAtTime(v,s+d-.03);g.gain.linearRampToValueAtTime(0,s+d);o.start(s);o.stop(s+d+.02)}
@@ -604,8 +624,10 @@ function boot(cb){const o=showOv(`<div class="ov" style="background:#000"><div s
  const b=$('#bootbar');b.animate([{width:'0%'},{width:'100%'}],{duration:3200,fill:'forwards'}).onfinish=()=>{hideOv();cb&&cb()}}
 const ACT={
  shutdown(){closeApp();showOv('<div class="ov" style="background:#000"><div class="spin"></div></div>','#000');setTimeout(()=>boot(),2200)},
- reset(){try{localStorage.removeItem('ipadsim2')}catch(e){}S={wall:'waves',custom:null,dark:true,bright:100,airplane:false,wifi:true,bt:true,dev:false,bold:false,auto:false};ACT.alloff(true);applyWall();applyBright();statusIcons();stk=['allgemein'];renderSet()},
+ reset(){try{localStorage.removeItem('ipadsim2')}catch(e){}S={wall:'waves',custom:null,dark:true,bright:100,airplane:false,wifi:true,bt:true,dev:false,bold:false,auto:false,icons:{},wicons:{}};ACT.alloff(true);build();applyWall();applyBright();statusIcons();stk=['allgemein'];renderSet()},
  upload(){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');const s=Math.min(1,1800/Math.max(im.width,im.height));c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);S.custom=c.toDataURL('image/jpeg',.85);S.wall='custom';save();applyWall();renderSet()};im.src=r.result};r.readAsDataURL(f)};i.click()},
+ shot0(){importShot(0)},shot1(){importShot(1)},shot2(){importShot(2)},
+ iconreset(){S.icons={};S.wicons={};save();build();setPage(page,false);renderSet()},
  alloff(quiet){Object.keys(PR).forEach(k=>PR[k]=false);stopSandbox();applyPR();if(!quiet)renderSet()},
  devoff(){S.dev=false;save();ACT.alloff(true);stk=['allgemein'];renderSet()},
  call(){ac();closeApp();toast('Fake-Anruf','Kommt in 5 Sekunden … Gib das iPad jemandem! 😏',[['OK',hideOv]]);setTimeout(fakeCall,5000)},
